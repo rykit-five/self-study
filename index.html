@@ -1,0 +1,704 @@
+<!doctype html><html lang="ja-JP" class="transparentSkybridgeBackground desktopSkybridge dark" data-theme="dark" style="color-scheme: dark; --safe-area-inset-top: 0px; --safe-area-inset-bottom: 0px; --safe-area-inset-left: 0px; --safe-area-inset-right: 0px;"><head><style>@layer sandbox-defaults{html,body,#root{margin:0;padding:0}}</style><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>冬休みの学習ログ｜Bare-metal Wasm</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f6;color:#172f40;font:15px/1.65 system-ui,sans-serif}main{max-width:950px;margin:auto;padding:25px 16px}header{background:#112f40;color:white;border-radius:18px;padding:25px}small,b,button{font-size:13px}small{letter-spacing:.05em}header small{color:#91e2ce}h1{font-size:clamp(23px,4vw,33px);margin:4px 0}h2{font-size:20px;margin:0 0 6px}p{margin:6px 0 14px}progress{width:100%;accent-color:#47cca9;height:13px}nav{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;margin:15px 0}button,nav span{background:white;border:1px solid #d3dfe2;color:inherit;border-radius:10px;padding:9px;font:inherit;cursor:pointer}nav>*{text-align:center;padding:7px 0!important;font-size:14px}nav span{background:#e6ebec;color:#627580;cursor:default}nav b{display:block;font-weight:500}button:hover{border-color:#007a68}.done{background:#d5f5e9;color:#026454}nav .active{background:#16465a;color:white}article,aside{background:white;border:1px solid #dbe4e6;border-radius:15px;padding:21px;min-width:0}section{display:grid;grid-template-columns:1.55fr 1fr;gap:14px}label{display:flex;align-items:flex-start;gap:9px;padding:10px 0;border-bottom:1px solid #edf1f2;cursor:pointer}input{width:19px;height:19px;margin:3px 0 0;flex:none;accent-color:#087864}input:checked+span{color:#577973;text-decoration:line-through}textarea{width:100%;padding:12px;font:inherit;resize:vertical;border:1px solid #cadadd;border-radius:9px;background:#fafcfc}a,article small{color:#006c62}aside p,footer{font-size:13px;color:#506776}aside label{font-size:14px}.line{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}.primary{background:#007565;color:white;border:0}footer{padding:15px 0}article p{background:#eef7f5;padding:10px;border-radius:8px}a{display:inline-block;margin:10px 0}#status{font-weight:600} @media(max-width:700px){section{grid-template-columns:1fr}nav{grid-template-columns:repeat(5,1fr)}header,article,aside{padding:16px}}
+</style>
+<style>html, body, #root {
+      margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0;
+      
+    }
+html,body,#root{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}html,body{font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Oxygen,Ubuntu,Cantarell,Helvetica Neue,Arial,sans-serif!important}button,input,textarea,select{font-family:inherit}html{background-color:transparent}html.chatgptOled.dark,html.mobileSkybridge.dark{background-color:#000}@supports (font: -apple-system-body){html.mobileSkybridge{font:-apple-system-body}}html.desktopSkybridge.dark{background-color:#1e1e1e}html.transparentSkybridgeBackground,html.transparentSkybridgeBackground.dark{background-color:transparent}html.androidSkybridge,html.androidSkybridge body,html.androidSkybridge *{-webkit-tap-highlight-color:rgba(255,255,255,0)}html.androidSkybridge *::selection,html.androidSkybridge *::-moz-selection{background:#fff0;color:inherit}</style></head><body><main><header><small>2026.12.26 — 2027.01.04　 /　x86-64 · Linux</small><h1>冬休みの学習ログ</h1><p>Linuxから物理コアを切り離し、ベアメタルWasm環境へ引き渡すまでの設計を描く。</p><div class="line"><strong id="score">0%　0 / 24 項目</strong><span id="count">0 / 8 学習日完了</span></div><progress id="bar" max="24" value="0"></progress></header>
+<nav id="days" aria-label="日付を選択"></nav><section><article><small id="date">12/26 土　｜　目安 3〜4時間</small><h2 id="title">ベアメタル環境を再現する</h2><div id="tasks"></div><p id="result">成果物　再実行コマンドと起動ログ</p><b>実験メモ・次にやること</b><textarea id="memo" rows="4" aria-label="日別メモ" placeholder="確認できたこと、ログの場所、未解決の疑問など"></textarea><div class="line"><a id="ref" target="_blank" rel="noopener" href="https://gihyo.jp/book/2025/978-4-297-14859-1">技術評論社の目次 ↗</a><button id="next">次の未完了日へ →</button></div></article>
+<aside><div class="line"><h2>到達度チェック</h2><b id="ach">0 / 7</b></div><p>日別の進捗とは別に、自分で再現・説明できたらチェック。</p><div id="goals"></div></aside></section><footer><div class="line"><span id="status" role="status">このブラウザに保存済み</span><button class="primary" id="save">進捗入りHTMLを保存 ↓</button></div><p>同じブラウザで同じファイルを開くと続きから再開できます。移動や別端末での利用前には進捗入りHTMLを保存し、以後はそのコピーを開いてください。</p></footer></main>
+<script type="application/json" id="data">{"day":0,"copy":1798255361291}</script>
+<script>
+const $=id=>document.getElementById(id),book='https://www.oreilly.co.jp/books/9784814401109/',cpu='https://docs.kernel.org/core-api/cpu_hotplug.html';
+const plan=[
+['12/26 土','ベアメタル環境を再現する','hikalium本 2〜3章｜以前の写経コードと起動手順を確認','QEMUで再実行し、起動ログを残す','ExitBootServices後のメモリ管理とページテーブルを追う','再実行コマンドと起動ログ','技術評論社の目次','https://gihyo.jp/book/2025/978-4-297-14859-1'],
+['12/27 日'],['12/28 月'],
+['12/29 火','別コアの起動経路を追う','BSPとAPの役割を整理する','INIT・SIPIからAPの初期化までを追う','UEFI経由の初回起動とAP起動の違いを書き出す','BSPとAPの起動シーケンス図','Linux x86 SMP実装','https://github.com/torvalds/linux/blob/master/arch/x86/kernel/smpboot.c'],
+['12/30 水','検証用Linuxをビルドする','オライリー本 1〜2章｜x86-64用のカーネルソースとビルド環境を準備','構成とバージョンを記録し、CPU Hotplugの設定を確認','カーネルをビルドし、4 vCPUの検証用VMで起動を確認','ビルド設定・起動手順・unameの出力','オライリーの目次',book],
+['12/31 木','カーネルモジュールを動かす','オライリー本 3章｜初期化と終了の関数を書く','検証用VMのカーネルに合わせてビルドする','VM内でロード・アンロードし、両方のログを確認','最小モジュールと実行ログ','オライリーの目次',book],
+['1/1 金','CPU Offlineの経路を読む','CPUHPの状態遷移とコールバック実行順を調べる','kernel/cpu.c から x86固有の停止処理まで追う','対象CPUと制御側CPUが実行する処理を色分けする','停止経路のコールグラフと復帰経路のメモ','CPU Hotplug 公式資料',cpu],
+['1/2 土','HotplugをVMで観測する','4 vCPUの検証用VMでCPU 3をOffline・Onlineに戻し、CPU一覧を比較','自作モジュールでCPUHPコールバックを登録し、解除処理も用意','再度切り替え、対象CPU番号と実行CPU番号・順序をログで照合','切り替え前後のCPU一覧とコールバックログ','CPU Hotplug 公式資料',cpu],
+['1/3 日','コアの引き渡し方式を設計する','Linux側で確保するメモリ・配置するコードを図示','Offline後に独自コードを開始するための未解決点を明記','正常終了・応答なしの両方でCPUとメモリを回収する条件を考える','Linuxとベアメタル間の往復シーケンス図','CPU Hotplug 公式資料',cpu],
+['1/4 月','先行研究と構想を比較する','Aachen大学の論文の図1と隔離方式を読む','実行主体・特権・復帰方法を自分の構想と比較する','実証済みの点、仮説、次の実験を1ページに整理する','研究構想メモ1枚。Wasm移植は次の段階へ','WCET 2015 論文','https://doi.org/10.4230/OASIcs.WCET.2015.75']];
+const goals=['写経したベアメタルコードを再実行できる','Linuxカーネルをビルドできる','自作モジュールをロードできる','CPU Hotplugの内部処理を説明できる','Offline時に自作の処理を呼び出せる','ベアメタルへの引き渡し方式を図示できる','Aachen大学の研究との差分を説明できる'];
+let s=JSON.parse($('data').textContent),key='winter26-'+(s.copy||'start'),i=s.day||0;
+try{let saved=localStorage.getItem(key);if(saved)s=JSON.parse(saved)}catch{}
+const active=plan.map((d,j)=>j).filter(j=>plan[j].length>1),num=j=>[0,1,2].filter(k=>s[j+'-'+k]).length;
+function persist(){s.day=i;try{localStorage.setItem(key,JSON.stringify(s));$('status').textContent='このブラウザに保存済み'}catch{$('status').textContent='自動保存不可。進捗入りHTMLを保存してください。'}}
+function update(){let a=0,b=0;for(let j of active){let n=num(j);a+=n;b+=n===3;let el=$('d'+j);el.lastChild.textContent=n===3?'完了':n+'/3';el.classList.toggle('done',n===3);el.classList.toggle('active',i===j)}
+$('bar').value=a;$('score').textContent=Math.round(100*a/24)+'%　'+a+' / 24 項目';$('count').textContent=b+' / 8 学習日完了';$('ach').textContent=goals.filter((_,k)=>s['g'+k]).length+' / 7';$('next').disabled=a===24;$('next').textContent=a===24?'全日程完了':'次の未完了日へ →';persist()}
+function check(parent,k,t){let l=document.createElement('label'),c=document.createElement('input'),v=document.createElement('span');c.type='checkbox';c.checked=!!s[k];c.onchange=()=>{s[k]=c.checked;update()};v.textContent=t;l.append(c,v);$(parent).append(l)}
+function show(j){i=j;let d=plan[j];$('date').textContent=d[0]+'　｜　目安 3〜4時間';$('title').textContent=d[1];$('tasks').replaceChildren();d.slice(2,5).forEach((t,k)=>check('tasks',i+'-'+k,t));$('result').textContent='成果物　'+d[5];$('memo').value=s['m'+i]||'';$('ref').textContent=d[6]+' ↗';$('ref').href=d[7];update()}
+plan.forEach((d,j)=>{let e=document.createElement(d.length>1?'button':'span');e.id='d'+j;e.textContent=d[0];let b=document.createElement('b');b.textContent='休み';e.append(b);if(d.length>1)e.onclick=()=>show(j);$('days').append(e)})
+goals.forEach((t,k)=>check('goals','g'+k,t));$('memo').oninput=()=>{s['m'+i]=$('memo').value;persist()};$('next').onclick=()=>show(active.find(j=>j>i&&num(j)<3)??active.find(j=>num(j)<3)??i);
+$('save').onclick=()=>{let doc=document.documentElement.cloneNode(true);for(let id of ['days','tasks','goals'])doc.querySelector('#'+id).replaceChildren();doc.querySelector('#data').textContent=JSON.stringify({...s,copy:Date.now()}).replaceAll('<','\\u003c');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['<!doctype html>'+doc.outerHTML],{type:'text/html;charset=utf-8'}));a.download='冬休みの学習ログ-'+Date.now()+'.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};
+show(s.day??active.find(j=>num(j)<3)??0)
+</script>
+<script>globalThis.__codexVisualizationInitialGlobals={"statePersistence":"none","stateModelContext":"none","visualizationStyleVariables":{"--accent":"rgb(19, 52, 99)","--accent-foreground":"rgb(44, 103, 197)","--background":"oklab(0.209035 0.00000952929 0.00000418723)","--border":"rgba(255, 255, 255, 0.082)","--border-strong":"rgba(255, 255, 255, 0.157)","--card":"color-mix(in oklab, rgb(255, 255, 255) 5%, transparent)","--card-foreground":"rgb(255, 255, 255)","--corner-shape":"round","--control-spacing":"8px","--cursor-interaction":"default","--destructive":"rgb(226, 85, 7)","--font-mono":"ui-monospace, SFMono-Regular, \"SF Mono\", menlo, consolas, \"Liberation Mono\", monospace","--font-sans":"-apple-system, \"system-ui\", \"Segoe UI\", sans-serif","--font-size-base":"14px","--font-weight-normal":"430","--foreground":"rgb(255, 255, 255)","--input":"rgba(255, 255, 255, 0.157)","--muted":"color-mix(in srgb, rgb(255, 255, 255) 10%, transparent)","--muted-foreground":"oklab(0.999994 0.0000455678 0.0000200868 / 0.498039)","--popover":"oklab(0.297161 0.0000135154 0.00000594556)","--popover-foreground":"rgb(255, 255, 255)","--primary":"rgb(44, 103, 197)","--primary-foreground":"rgb(13, 13, 13)","--radius":"10px","--radius-2xl":"16px","--radius-lg":"10px","--radius-md":"8px","--radius-sm":"6px","--ring":"rgb(2, 133, 255)","--secondary":"oklab(0.999994 0.0000455678 0.0000200868 / 0.0313726)","--secondary-foreground":"rgb(255, 255, 255)","--blue":"rgb(2, 133, 255)","--orange":"rgb(251, 106, 34)","--green":"rgb(4, 184, 76)","--red":"rgb(250, 66, 62)","--purple":"rgb(146, 79, 247)","--yellow":"rgb(255, 195, 0)","--visualize-paint-gutter":"0px","--viz-series-1":"rgb(44, 103, 197)","--viz-series-2":"#f79951","--viz-series-3":"#71d689","--viz-series-4":"#f28ec0","--viz-series-5":"#aa90f1","--viz-series-6":"#54ccc2"},"visualizationTheme":"dark"};</script>
+<style id="codex-visualization-host-theme">
+:root {}
+</style>
+<script>
+(() => {
+  // Host colors are defaults; later authored styles can give the same names
+  // their own meaning (for example, --muted as a chart's label color).
+  const hostStyles = document.getElementById("codex-visualization-host-theme");
+  const hostStyle = hostStyles.sheet.cssRules[0].style;
+  // Typography, geometry and interaction cursors still follow the host.
+  const styleForProperty = (property) =>
+    /^--(?:font-|radius|corner-shape$|control-spacing$|cursor-interaction$|icon-size$|page-content-inline-inset$|page-header-clearance$|text-page-body$|visualize-paint-gutter$)/.test(property)
+      ? document.documentElement.style
+      : hostStyle;
+  const initialGlobals =
+    globalThis.__codexVisualizationInitialGlobals ?? globalThis.openai;
+  delete globalThis.__codexVisualizationInitialGlobals;
+  if (initialGlobals?.statePersistence != null) {
+    globalThis.openai ??= {};
+    globalThis.openai.statePersistence = initialGlobals.statePersistence;
+    globalThis.openai.stateModelContext = initialGlobals.stateModelContext ?? "none";
+  }
+  if (!false) {
+    return;
+  }
+  let appliedProperties = [];
+  const applyHostStyleVariables = (styleVariables) => {
+    if (styleVariables == null || typeof styleVariables !== "object") {
+      return;
+    }
+    document.documentElement.toggleAttribute(
+      "data-visualize-page-inline-inset", typeof styleVariables["--page-content-inline-inset"] === "string",
+    );
+    document.documentElement.toggleAttribute(
+      "data-visualize-page-header", typeof styleVariables["--page-header-clearance"] === "string",
+    );
+    document.documentElement.toggleAttribute(
+      "data-visualize-live", typeof styleVariables["--font-line-height-base"] === "string",
+    );
+    for (const property of appliedProperties) {
+      styleForProperty(property).removeProperty(property);
+    }
+    appliedProperties = [];
+    for (const [property, value] of Object.entries(styleVariables)) {
+      if (property.startsWith("--") && typeof value === "string") {
+        styleForProperty(property).setProperty(property, value);
+        appliedProperties.push(property);
+      }
+    }
+  };
+
+  const syncHostStyles = (globals) => {
+    applyHostStyleVariables(globals?.visualizationStyleVariables);
+    if (globals?.visualizationTheme != null) {
+      hostStyles.dataset.visualizationTheme = globals.visualizationTheme;
+    }
+    const sandboxDocument = globalThis.frameElement?.ownerDocument;
+    if (sandboxDocument != null && globals?.visualizationTheme != null) {
+      let colorSchemeMeta = sandboxDocument.querySelector(
+        'meta[name="color-scheme"]',
+      );
+      if (colorSchemeMeta == null) {
+        colorSchemeMeta = sandboxDocument.createElement("meta");
+        colorSchemeMeta.name = "color-scheme";
+        sandboxDocument.head.appendChild(colorSchemeMeta);
+      }
+      colorSchemeMeta.content = globals.visualizationTheme;
+      sandboxDocument.documentElement.style.colorScheme =
+        globals.visualizationTheme;
+      // Paint the host surface behind transparent saved visualization documents.
+      sandboxDocument.documentElement.style.backgroundColor =
+        hostStyle.getPropertyValue("--background");
+    }
+  };
+
+  syncHostStyles(initialGlobals);
+  globalThis.addEventListener("openai:set_globals", (event) => {
+    syncHostStyles(event.detail?.globals);
+  });
+})();
+</script>
+
+
+
+
+
+
+<script>
+(() => {
+  const reportEnvironmentError = (value) => {
+    globalThis[Symbol.for("openai.visualize.readiness")]?.onError?.();
+    const error = value instanceof Error ? value : new Error(String(value));
+    void globalThis.openai
+      .callTool(
+        "__codex_inline_visualization_error__",
+        {
+          message: error.message,
+          name: error.name,
+          stack: error.stack,
+        },
+      )
+      .catch(() => {});
+  };
+  const scriptSourceForRepair = (source) => {
+    if (!source) { return ""; }
+    try {
+      const base = new globalThis.URL("https://visualization.invalid/");
+      const url = new globalThis.URL(source, base);
+      if (url.protocol !== "http:" && url.protocol !== "https:") {
+        return url.protocol;
+      }
+      url.username = "";
+      url.password = "";
+      url.search = "";
+      url.hash = "";
+      if (url.origin === base.origin && !source.startsWith("//")) {
+        return url.pathname;
+      }
+      return url.href;
+    } catch {
+      return "";
+    }
+  };
+
+  globalThis.addEventListener("error", (event) => {
+    if (event.target?.localName === "script") {
+      // A script's own onerror may render a fallback or load an alternative.
+      // Let that handler run; failures it throws still reach the global error path.
+      const handlesError = typeof event.target.onerror === "function";
+      globalThis.queueMicrotask(() => {
+        if (!handlesError && !event.defaultPrevented) {
+          const source = scriptSourceForRepair(
+            event.target.getAttribute("src")?.trim().slice(0, 2048),
+          );
+          const error = new Error(source
+            ? "Visualization script could not be loaded: " + source
+            : "Visualization script could not be loaded");
+          error.name = "VisualizationScriptLoadError";
+          reportEnvironmentError(error);
+        }
+      });
+    } else if (event.target === globalThis) {
+      // The browser defers resize notifications to another frame; no script threw.
+      if (event.error == null && (
+        event.message === "ResizeObserver loop completed with undelivered notifications." ||
+        event.message === "ResizeObserver loop limit exceeded"
+      )) {
+        return;
+      }
+      reportEnvironmentError(event.error ?? event.message);
+    }
+  }, true);
+  globalThis.addEventListener("unhandledrejection", (event) => {
+    reportEnvironmentError(event.reason);
+  });
+})();
+</script>
+<script id="codex-visualization-variants">
+(() => {
+  let previousSnapshot = "[]";
+  let roots = [];
+  const report = () => {
+    roots = Array.from(
+      document.querySelectorAll(".viz-carousel[data-active-variant]"),
+    ).slice(0, 32);
+    const selectedVariants = roots.flatMap((root, carousel) => {
+      const variant = root.dataset.activeVariant;
+      const label = root.getAttribute("aria-label")?.slice(0, 256);
+      return variant ? [{
+        carousel,
+        ...(label == null ? {} : { label }),
+        variant: variant.slice(0, 256),
+      }] : [];
+    });
+    const snapshot = JSON.stringify(selectedVariants);
+    if (snapshot !== previousSnapshot) {
+      previousSnapshot = snapshot;
+      void globalThis.openai.callTool("__codex_visualization_annotations__", {
+        type: "variants",
+        selectedVariants,
+      }).catch(() => {});
+    }
+  };
+  const observer = new MutationObserver((records) => {
+    if (records.some((record) => record.type === "attributes") || roots.some((root) => !root.isConnected)) {
+      report();
+    }
+  });
+  observer.observe(document, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["data-active-variant"],
+  });
+  report();
+  globalThis.addEventListener("pagehide", () => observer.disconnect(), { once: true });
+})();
+</script>
+<script>
+(() => {
+  const selectorInRoot = (target, root) => {
+    const parts = [];
+    for (let element = target; element != null && parts.length < 64; element = element.parentElement) {
+      const id = element.id && globalThis.CSS?.escape?.(element.id);
+      if (id && id.length <= 256) {
+        const selector = ["#" + id, ...parts].join(" > ");
+        const matches = root.querySelectorAll(selector);
+        if (matches.length === 1 && matches[0] === target) {
+          return selector;
+        }
+      }
+      let index = 1;
+      for (let sibling = element.previousElementSibling; sibling != null; sibling = sibling.previousElementSibling) {
+        if (sibling.localName === element.localName) { index += 1; }
+      }
+      const tag = globalThis.CSS?.escape?.(element.localName) ?? element.localName;
+      parts.unshift(tag + ":nth-of-type(" + index + ")");
+      if (parts.join(" > ").length > 1024) { return null; }
+      if (element.parentElement == null) {
+        const selector = parts.join(" > ");
+        const matches = root.querySelectorAll(selector);
+        return matches.length === 1 && matches[0] === target ? selector : null;
+      }
+    }
+    return null;
+  };
+  const describeTarget = (element) => {
+    if (element == null || !element.isConnected) { return undefined; }
+    const tagName = element.localName.toLowerCase();
+    if (!/^[a-z][a-z0-9-]{0,63}$/.test(tagName)) { return undefined; }
+    const parts = [];
+    let current = element;
+    for (let depth = 0; depth < 16; depth += 1) {
+      const root = current.getRootNode();
+      const selector = selectorInRoot(current, root);
+      if (selector == null) { return undefined; }
+      parts.unshift(selector);
+      if (root === document) {
+        const selector = parts.length === 1 ? parts[0] : "shadow:" + parts.join(">>>");
+        if (selector.length > 1024) { return undefined; }
+        const label = (element.getAttribute("aria-label") || element.getAttribute("title") || "")
+          .replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/gu, " ")
+          .replace(/\s+/g, " ").trim().slice(0, 160);
+        return { selector, tagName, ...(label ? { label } : {}) };
+      }
+      if (!(root instanceof ShadowRoot) || root.mode !== "open") { return undefined; }
+      current = root.host;
+    }
+    return undefined;
+  };
+  let previousSnapshot = JSON.stringify({ isHovering: false });
+  const reportHover = (event, isHovering, isTouch = false, target) => {
+    const report = isTouch
+      ? { isHovering: false, pointerType: "touch" }
+      : { isHovering, ...(isHovering && target != null ? { target } : {}) };
+    const snapshot = JSON.stringify(report);
+    if (snapshot === previousSnapshot) {
+      return;
+    }
+    previousSnapshot = snapshot;
+    void globalThis.openai
+      .callTool(
+        "__codex_inline_visualization_hover__",
+        { ...report, eventTime: globalThis.performance.timeOrigin + event.timeStamp },
+      )
+      .catch(() => {});
+  };
+
+  let hoveredElement;
+  let isTouchHover = false;
+  let latestHover = null;
+  let latestResetTime = 0;
+  const handlePointerHover = (event) => {
+    const isTouch = event.pointerType === "touch";
+    const element = isTouch ? undefined : event.composedPath().find((element) => element instanceof Element);
+    latestHover = { event, element, isTouch };
+    if (event.type === "pointermove" && element === hoveredElement && isTouch === isTouchHover) {
+      return;
+    }
+    hoveredElement = element;
+    isTouchHover = isTouch;
+    reportHover(event, !isTouch, isTouch, isTouch ? undefined : describeTarget(element));
+  };
+  const clearHover = (event) => {
+    hoveredElement = undefined;
+    isTouchHover = false;
+    latestHover = null;
+    reportHover(event, false);
+  };
+  globalThis.addEventListener("openai:set_globals", (event) => {
+    const resetTime = event.detail?.globals?.visualizationHoverReset;
+    if (typeof resetTime !== "number" || !Number.isFinite(resetTime) || resetTime <= latestResetTime) {
+      return;
+    }
+    latestResetTime = resetTime;
+    const latest = latestHover;
+    hoveredElement = undefined;
+    isTouchHover = false;
+    latestHover = null;
+    previousSnapshot = JSON.stringify({ isHovering: false });
+    // A host-observed exit can arrive after the pointer has already reentered.
+    if (latest != null && globalThis.performance.timeOrigin + latest.event.timeStamp > resetTime) {
+      latestHover = latest;
+      hoveredElement = latest.element;
+      isTouchHover = latest.isTouch;
+      reportHover(latest.event, !latest.isTouch, latest.isTouch,
+        latest.isTouch ? undefined : describeTarget(latest.element));
+    }
+  });
+  globalThis.addEventListener("pointerover", handlePointerHover, { capture: true });
+  // Moves between descendants in one shadow root do not emit pointerover outside
+  // that root. The identity guard avoids selector work while a target is unchanged.
+  globalThis.addEventListener("pointermove", handlePointerHover, { capture: true });
+  globalThis.addEventListener(
+    "pointerout",
+    (event) => {
+      if (event.pointerType !== "touch" && event.relatedTarget == null) {
+        clearHover(event);
+      }
+    },
+    { capture: true },
+  );
+  globalThis.addEventListener("pagehide", clearHover);
+})();
+</script>
+<script>
+(() => {
+  const report = (tool, args) => void globalThis.openai.callTool(tool, args).catch(() => {});
+  const reportInput = (method) => report("__codex_inline_visualization_input__", { method });
+  globalThis.addEventListener("pointerdown", () => reportInput("pointer"), { capture: true });
+  globalThis.addEventListener("keydown", (event) => {
+    if (!event.isComposing && event.key !== "Shift" && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      reportInput(["Tab","ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(event.key) ? "keyboard-navigation" : "keyboard");
+    }
+  }, { capture: true });
+
+  const bubbledClicks = new WeakSet();
+  globalThis.addEventListener("click", (event) => bubbledClicks.add(event));
+  globalThis.addEventListener("click", (event) => {
+    if (false && (!event.isTrusted || event.button !== 0 || event.detail === 0 ||
+        event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || globalThis.getSelection()?.isCollapsed === false)) return;
+    // Capture the path before a control can remove itself. Custom delegated
+    // controls can opt in with data-visualization-interactive.
+    const elements = event.composedPath().filter((target) => target instanceof Element);
+    const control = elements.find((element) => element.matches("button, input, select, textarea, label, summary, a[href],\naudio[controls], video[controls], [onclick], [data-visualization-interactive],\n[contenteditable]:not([contenteditable=\"false\"]), [role~=\"button\"], [role~=\"checkbox\"],\n[role~=\"combobox\"], [role~=\"gridcell\"], [role~=\"link\"], [role~=\"listbox\"], [role~=\"menuitem\"],\n[role~=\"menuitemcheckbox\"], [role~=\"menuitemradio\"], [role~=\"option\"], [role~=\"radio\"],\n[role~=\"scrollbar\"], [role~=\"searchbox\"], [role~=\"slider\"], [role~=\"spinbutton\"],\n[role~=\"switch\"], [role~=\"tab\"], [role~=\"textbox\"], [role~=\"treeitem\"]"));
+    const widgetControl = event.isTrusted && control != null &&
+      !control.matches('img, [role~="img"]') &&
+      !elements.some((element) => element.matches('a[href], [role~="link"]'));
+    const isInteractiveTarget = control != null || elements.some((element) =>
+      (element.hasAttribute("tabindex") && element.tabIndex >= 0) || (false && element.onclick != null)) ||
+      (elements[0] != null && getComputedStyle(elements[0]).cursor === "pointer");
+    // Picking a Design target cancels native focus and can leave Escape in the wrapper.
+    if (event.isTrusted && event.button === 0 && globalThis.openai?.visualizationAnnotation?.active &&
+      globalThis.frameElement?.ownerDocument.hasFocus() && !document.hasFocus()) {
+      globalThis.focus();
+    }
+    // Use a task, not a microtask: native dispatch can run microtasks between
+    // listeners. Propagation flags are reset when dispatch finishes:
+    // https://dom.spec.whatwg.org/#concept-event-dispatch
+    globalThis.setTimeout(() => report("__codex_inline_visualization_click__", {
+      ...(widgetControl ? {widgetControl: true} : {}),
+      isInteractive: isInteractiveTarget || event.defaultPrevented ||
+        (event.bubbles && !bubbledClicks.has(event)),
+    }), 0);
+  }, { capture: true });
+})();
+</script>
+<script>
+(() => {
+  const handlesArrows = (element) => element.matches('input, textarea, select, [role="slider"], [role="spinbutton"], [role="combobox"], [role="listbox"], [role="grid"], [role="tree"], [role="tablist"], [role="menu"]') ||
+    (element.scrollWidth > element.clientWidth && ["auto", "scroll"].includes(globalThis.getComputedStyle(element).overflowX));
+  globalThis.addEventListener("keydown", (event) => {
+    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+      return;
+    }
+    const arrow = event.key === "ArrowLeft" || event.key === "ArrowRight";
+    const shouldForward = () => globalThis.openai?.displayMode === "fullscreen" && (event.key === "Escape" || arrow);
+    if (!shouldForward()) return;
+    const elements = event.composedPath().filter((node) => node instanceof HTMLElement);
+    if (arrow && (elements[0]?.matches(":read-write") || elements.some(handlesArrows))) return;
+    // Let the widget handle the key before forwarding it across the sandbox.
+    globalThis.setTimeout(() => {
+      if (!event.defaultPrevented && shouldForward()) {
+        void globalThis.openai.callTool("__codex_inline_visualization_preview_key__", {
+          key: event.key,
+        }).catch(() => {});
+      }
+    }, 0);
+  });
+})();
+</script>
+
+<script>
+(() => {
+  const tickets = new WeakMap();
+  let hadError = false;
+  globalThis[Symbol.for("openai.visualize.readiness")] = {
+    onError() {
+      if (!false || hadError) return;
+      hadError = true;
+      this.onChange?.();
+    },
+    // A throwing script can leave another chart's ticket unfinished.
+    canRevealPartial(hosts) {
+      return hadError && hosts.some((host) => tickets.get(host)?.done &&
+        host.isConnected && host.clientWidth > 0 && host.clientHeight > 0 &&
+        host.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
+    },
+    awaitReady(host) {
+      const ticket = { done: false };
+      tickets.set(host, ticket);
+      this.onChange?.();
+      return ticket;
+    },
+    ready(ticket) {
+      ticket.done = true;
+      this.onChange?.();
+    },
+    canReveal(host) {
+      const ticket = tickets.get(host);
+      if (ticket == null) return false;
+      if (ticket.done) return true;
+      // A closed disclosure can retain layout boxes but defer resize notifications.
+      let panel = host.closest("details:not([open])");
+      while (panel && host.checkVisibility) {
+        if (panel.checkVisibility?.() !== false) {
+          // The first summary stays visible. The browser supplies a control if omitted.
+          const summary = panel.querySelector(":scope > summary");
+          const opener = summary ?? panel;
+          // A nested control can gain height without resizing the chart.
+          if (opener.offsetHeight === 0 && this.onChange) {
+            this.openerObserver ??= new ResizeObserver(this.onChange);
+            this.openerObserver.observe(opener, { box: "border-box" });
+          }
+          return !summary?.contains(host) && !host.checkVisibility() &&
+            opener.offsetHeight > 0 && !opener.closest("[inert]") &&
+            opener.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+        }
+        panel = panel.parentElement?.closest("details:not([open])");
+      }
+      // A closed panel needs its controls before it can draw.
+      return host.clientWidth === 0 &&
+        Array.from(document.querySelectorAll("button, input, select, textarea, label, summary, a[href],\naudio[controls], video[controls], [onclick], [data-visualization-interactive],\n[contenteditable]:not([contenteditable=\"false\"]), [role~=\"button\"], [role~=\"checkbox\"],\n[role~=\"combobox\"], [role~=\"gridcell\"], [role~=\"link\"], [role~=\"listbox\"], [role~=\"menuitem\"],\n[role~=\"menuitemcheckbox\"], [role~=\"menuitemradio\"], [role~=\"option\"], [role~=\"radio\"],\n[role~=\"scrollbar\"], [role~=\"searchbox\"], [role~=\"slider\"], [role~=\"spinbutton\"],\n[role~=\"switch\"], [role~=\"tab\"], [role~=\"textbox\"], [role~=\"treeitem\"]"))
+          .some((control) => control.offsetHeight > 0);
+    },
+  };
+})();
+</script>
+
+
+
+
+
+
+
+<script>
+(() => {
+  const contentRange = document.createRange();
+  let waitingForStreamRoot = false ? document.querySelector("main") : null;
+  const readiness = Symbol.for("openai.visualize.readiness");
+  const mounts = globalThis[readiness];
+  const hosts = Array.from(document.querySelectorAll("[data-visualize-await-ready]"));
+  let awaitingReady = mounts != null && hosts.length > 0;
+  if (!awaitingReady) delete globalThis[readiness];
+  const markStreamReady = () => {
+    waitingForStreamRoot = null;
+    globalThis.removeEventListener("openai:set_globals", onStreamGlobals);
+    void globalThis.openai.callTool("__codex_inline_visualization_ready__", {}).catch(() => {});
+  };
+  const onStreamGlobals = (event) => {
+    const update = event.detail?.globals?.__appBlockStream;
+    if (update?.isFinal) {
+      markStreamReady();
+    } else if (update != null) {
+      scheduleHeightReport();
+    }
+  };
+  const measureChild = (child, bodyStyle) => {
+    const rect = child.getBoundingClientRect();
+    // Child margins can collapse above the root without adding to its height.
+    // The host adds body padding separately.
+    return Math.max(child.scrollHeight, rect.height) + Math.max(
+      0,
+      rect.top - document.body.getBoundingClientRect().top - parseFloat(bodyStyle.paddingTop),
+    );
+  };
+  let previousMeasurement = null;
+  let lastReportedHeight;
+  let heightReportTimer = null;
+  const reportHeight = () => {
+    if (awaitingReady && hosts.some((host) => host.isConnected && !mounts.canReveal(host)) &&
+        !mounts.canRevealPartial(hosts)) return;
+    const bodyChildren = Array.from(document.body.children).filter(
+      (element) =>
+        element.tagName !== "SCRIPT" &&
+        element.tagName !== "STYLE" &&
+        element.getAttribute("role") !== "tooltip",
+    );
+    const bodyStyle = globalThis.getComputedStyle(document.body);
+    const viewportWidth = globalThis.innerWidth;
+    const gutter = 2 * parseFloat(bodyStyle.getPropertyValue("--visualize-paint-gutter"));
+    // Follow the host inset even when the guest adds its own body padding.
+    const pageInset = parseFloat(bodyStyle.getPropertyValue("--page-content-inline-inset"));
+    const inlinePadding = Number.isFinite(pageInset) ? 2 * pageInset : gutter;
+    const contentWidth = Math.max(0, Math.round(viewportWidth - (
+      Number.isFinite(inlinePadding) ? inlinePadding : parseFloat(bodyStyle.paddingLeft) + parseFloat(bodyStyle.paddingRight)
+    )));
+    // Keep the last usable layout while a retained chart has no viewport.
+    if (contentWidth === 0 && previousMeasurement?.contentWidth > 0) return;
+    let contentHeight;
+    if (bodyChildren.length === 0) {
+      contentRange.selectNodeContents(document.body);
+      contentHeight = contentRange.getBoundingClientRect().height;
+    } else if (bodyChildren.length === 1) {
+      contentHeight = measureChild(bodyChildren[0], bodyStyle);
+    } else {
+      const bodyTop = document.body.getBoundingClientRect().top;
+      contentHeight = Math.max(
+        ...bodyChildren.map(
+          (bodyChild) => bodyChild.getBoundingClientRect().bottom - bodyTop,
+        ),
+      );
+    }
+    if (awaitingReady && (contentHeight <= 0 || contentWidth <= 0)) return;
+    // A short first line is drawable before the chart is tall enough for a graphical preview.
+    // Check before deduplicating height: text can arrive inside a fixed-height empty box.
+    if (waitingForStreamRoot != null && contentWidth > 0 && (
+      contentHeight >= 32 ||
+      (contentHeight > 0 && waitingForStreamRoot.innerText.trim() !== "")
+    )) {
+      markStreamReady();
+    }
+    const viewportHeight = globalThis.innerHeight;
+    const previous = previousMeasurement;
+    const sameWidth = viewportWidth === previous?.viewportWidth && contentWidth === previous.contentWidth;
+    // At fractional zoom, innerHeight and CSS heights can round a pixel apart.
+    const matchesViewport = (height) => Math.abs(height - viewportHeight) <= 1;
+    const root = bodyChildren.length === 1 ? bodyChildren[0] : null;
+    const minimum = root && parseFloat(globalThis.getComputedStyle(root).minHeight);
+    let initialMinimum = matchesViewport(minimum) ? minimum : null;
+    let tracksViewportHeight = false;
+    if (
+      lastReportedHeight > 0 &&
+      initialMinimum != null &&
+      root === previous?.root &&
+      previous.initialMinimum != null
+    ) {
+      // Keep the same minimum while waiting for the host to resize the frame
+      // and when it acknowledges our height with the paint gutter added.
+      if (gutter > 0 && (
+        viewportHeight === previous.viewportHeight ||
+        matchesViewport(Math.ceil(lastReportedHeight) + gutter)
+      )) {
+        initialMinimum = previous.initialMinimum;
+        // A width-based minimum can match the viewport during a drag. Wait
+        // for a height-only resize before treating the match as feedback.
+        tracksViewportHeight = previous.tracksViewportHeight ||
+          (sameWidth && !matchesViewport(previous.viewportHeight));
+      }
+    }
+    previousMeasurement = {
+      contentHeight, contentWidth, viewportHeight, viewportWidth, root, initialMinimum, tracksViewportHeight,
+    };
+
+    // Measure wrapped content at the original minimum. Also correct any
+    // growth reported before the first height-only resize.
+    if (tracksViewportHeight && !matchesViewport(initialMinimum) && matchesViewport(contentHeight)) {
+      if (sameWidth && (previous.tracksViewportHeight || previous.viewportHeight === initialMinimum)) {
+        return;
+      }
+      const authoredStyle = root.getAttribute("style");
+      root.setAttribute("style", root.style.cssText + " min-height: " + initialMinimum + "px !important;");
+      try {
+        contentHeight = measureChild(root, bodyStyle);
+      } finally {
+        if (authoredStyle == null) {
+          root.removeAttribute("style");
+        } else {
+          root.setAttribute("style", authoredStyle);
+        }
+      }
+      if (sameWidth && contentHeight === lastReportedHeight) {
+        return;
+      }
+    } else if (
+      sameWidth &&
+      contentHeight - previous.contentHeight === viewportHeight - previous.viewportHeight
+    ) {
+      return;
+    }
+    lastReportedHeight = contentHeight;
+    // Close registration at the first complete measurement. Later mounts
+    // resize normally, including while this report is in flight.
+    const reveal = awaitingReady;
+    if (reveal) {
+      awaitingReady = false;
+      readinessObserver.disconnect();
+      mounts.openerObserver?.disconnect();
+      mounts.onChange = null;
+      delete globalThis[readiness];
+    }
+    void globalThis.openai
+      .callTool(
+        "__codex_inline_visualization_height__",
+        { height: contentHeight, width: contentWidth },
+      )
+      .then(() => {
+        // Both hosts reveal the last height they received.
+        if (reveal) {
+          return globalThis.openai.callTool("__codex_inline_visualization_ready__", {});
+        }
+      })
+      .catch(() => {});
+  };
+  const scheduleHeightReport = () => {
+    if (heightReportTimer != null) {
+      return;
+    }
+    // Offscreen frames can suspend animation callbacks while their content loads.
+    heightReportTimer = globalThis.setTimeout(() => {
+      heightReportTimer = null;
+      reportHeight();
+    }, 0);
+  };
+
+  // A nested panel or control can become visible without resizing the chart.
+  const readinessObserver = awaitingReady ? new MutationObserver(scheduleHeightReport) : null;
+  readinessObserver?.observe(document.body, { subtree: true, attributeFilter: ["hidden", "open", "inert"] });
+  if (awaitingReady) mounts.onChange = scheduleHeightReport;
+  const resizeObserver = new ResizeObserver(scheduleHeightReport);
+  const observeBodyChildren = () => {
+    for (const element of document.body.children) {
+      resizeObserver.observe(element);
+    }
+  };
+  resizeObserver.observe(document.body);
+  observeBodyChildren();
+  new MutationObserver(() => {
+    observeBodyChildren();
+    scheduleHeightReport();
+  }).observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["style", "class", "height", "width"],
+  });
+  globalThis.addEventListener("resize", scheduleHeightReport);
+  if (waitingForStreamRoot != null) {
+    globalThis.addEventListener("openai:set_globals", onStreamGlobals);
+    if (globalThis.openai?.__appBlockStream?.isFinal) {
+      markStreamReady();
+    }
+  }
+  reportHeight();
+})();
+</script>
+<style>
+html, body {
+  scrollbar-width: none !important;
+  
+}
+html::-webkit-scrollbar, body::-webkit-scrollbar { display: none !important; }
+</style>
+
+</body></html>
